@@ -236,7 +236,7 @@ export async function registerPayment(db: SQLiteDatabase, input: NewPayment) {
 
 
 
-// Anula un pago y el movimiento de tarjeta que generó. Todo o nada.
+// Anula un pago y su movimiento de tarjeta. Devuelve la marca para poder deshacer.
 export async function deletePayment(db: SQLiteDatabase, paymentId: string) {
   const now = new Date().toISOString();
   await db.withTransactionAsync(async () => {
@@ -251,9 +251,26 @@ export async function deletePayment(db: SQLiteDatabase, paymentId: string) {
       [now, now, paymentId]
     );
   });
+  return now;
 }
 
-// Elimina el préstamo con sus pagos y todos los movimientos ligados. Todo o nada.
+export async function restorePayment(db: SQLiteDatabase, paymentId: string, stamp: string) {
+  const now = new Date().toISOString();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      `UPDATE loan_payments SET deleted_at = NULL, updated_at = ?
+       WHERE id = ? AND deleted_at = ?`,
+      [now, paymentId, stamp]
+    );
+    await db.runAsync(
+      `UPDATE transactions SET deleted_at = NULL, updated_at = ?
+       WHERE loan_payment_id = ? AND deleted_at = ?`,
+      [now, paymentId, stamp]
+    );
+  });
+}
+
+// Elimina el préstamo con sus pagos y movimientos. Devuelve la marca para poder deshacer.
 export async function deleteLoan(db: SQLiteDatabase, loanId: string) {
   const now = new Date().toISOString();
   await db.withTransactionAsync(async () => {
@@ -277,6 +294,29 @@ export async function deleteLoan(db: SQLiteDatabase, loanId: string) {
       `UPDATE loans SET deleted_at = ?, updated_at = ?
        WHERE id = ? AND deleted_at IS NULL`,
       [now, now, loanId]
+    );
+  });
+  return now;
+}
+
+export async function restoreLoan(db: SQLiteDatabase, loanId: string, stamp: string) {
+  const now = new Date().toISOString();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      `UPDATE loans SET deleted_at = NULL, updated_at = ?
+       WHERE id = ? AND deleted_at = ?`,
+      [now, loanId, stamp]
+    );
+    await db.runAsync(
+      `UPDATE loan_payments SET deleted_at = NULL, updated_at = ?
+       WHERE loan_id = ? AND deleted_at = ?`,
+      [now, loanId, stamp]
+    );
+    await db.runAsync(
+      `UPDATE transactions SET deleted_at = NULL, updated_at = ?
+       WHERE deleted_at = ?
+         AND (loan_id = ? OR loan_payment_id IN (SELECT id FROM loan_payments WHERE loan_id = ?))`,
+      [now, stamp, loanId, loanId]
     );
   });
 }

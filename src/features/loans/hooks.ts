@@ -9,6 +9,8 @@ import {
   getPersonDebts,
   getPersonDetail,
   registerPayment,
+  restoreLoan,
+  restorePayment,
   setPersonAvatar,
 } from './repository';
 import type { NewLoan, NewPayment } from './types';
@@ -97,6 +99,25 @@ export function useSetPersonAvatar() {
   return useMutation({
     mutationFn: (v: { personId: string; avatar: string | null }) =>
       setPersonAvatar(db, v.personId, v.avatar),
+    onSuccess: invalidate,
+  });
+}
+
+export function useRestorePayment() {
+  const db = useSQLiteContext();
+  const invalidate = useInvalidateMoney();
+  return useMutation({
+    mutationFn: (v: { paymentId: string; stamp: string }) =>
+      restorePayment(db, v.paymentId, v.stamp),
+    onSuccess: invalidate,
+  });
+}
+
+export function useRestoreLoan() {
+  const db = useSQLiteContext();
+  const invalidate = useInvalidateMoney();
+  return useMutation({
+    mutationFn: (v: { loanId: string; stamp: string }) => restoreLoan(db, v.loanId, v.stamp),
     onSuccess: invalidate,
   });
 }

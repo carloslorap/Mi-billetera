@@ -4,12 +4,13 @@ import { ChipRow } from '@/core/components/ChipRow';
 import { colors } from '@/core/theme/colors';
 import { fontSize, radius, spacing } from '@/core/theme/layout';
 import { toCents } from '@/core/utils/money';
+import { normalizeText } from '@/core/utils/text';
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BANKS, OTHER_BANK } from '../banks';
 import { useCreateCard } from '../hooks';
 
-const BANKS = ['BCP', 'BBVA', 'Interbank', 'Scotiabank', 'Otro'];
 
 export function AddCardForm({ close }: { close: (after?: () => void) => void }) {
   const createCard = useCreateCard();
@@ -18,7 +19,9 @@ export function AddCardForm({ close }: { close: (after?: () => void) => void }) 
   const [name, setName] = useState('');
   const [balance, setBalance] = useState('');
 
-  const bank = bankChoice === 'Otro' ? customBank.trim() : bankChoice ?? '';
+  const typed = customBank.trim();
+  const known = BANKS.find((b) => normalizeText(b) === normalizeText(typed));
+  const bank = bankChoice === OTHER_BANK ? known ?? typed : bankChoice ?? '';
   const cardName = name.trim() || bank;
   const amount = balance.trim() === '' ? 0 : parseFloat(balance.replace(',', '.'));
   const valid = cardName !== '' && !Number.isNaN(amount) && amount >= 0;
@@ -47,7 +50,7 @@ export function AddCardForm({ close }: { close: (after?: () => void) => void }) 
 
       <Text style={styles.label}>Banco</Text>
       <ChipRow bleed={spacing.lg}>
-        {BANKS.map((b) => (
+        {[...BANKS, OTHER_BANK].map((b) => (
           <Chip
             key={b}
             label={b}
@@ -56,7 +59,7 @@ export function AddCardForm({ close }: { close: (after?: () => void) => void }) 
           />
         ))}
       </ChipRow>
-      {bankChoice === 'Otro' ? (
+      {bankChoice === 'OTHER_BANK' ? (
         <TextInput
           style={styles.input}
           placeholder="Nombre del banco"

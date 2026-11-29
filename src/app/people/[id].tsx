@@ -1,13 +1,14 @@
 import { Avatar } from '@/core/components/Avatar';
 import { AvatarPicker } from '@/core/components/AvatarPicker';
 import { Button } from '@/core/components/Button';
+import { useSnackbar } from '@/core/components/SnackbarProvider';
 import { colors } from '@/core/theme/colors';
 import { fontSize, radius, spacing } from '@/core/theme/layout';
 import { formatShortDate } from '@/core/utils/dates';
 import { formatSoles } from '@/core/utils/money';
 import { DIRECTION, type LoanDirection } from '@/features/loans/direction';
 import { dueInfo, type DueTone } from '@/features/loans/dueInfo';
-import { useDeleteLoan, useDeletePayment, usePersonDetail, useSetPersonAvatar } from '@/features/loans/hooks';
+import { useDeleteLoan, useDeletePayment, usePersonDetail, useRestoreLoan, useRestorePayment, useSetPersonAvatar } from '@/features/loans/hooks';
 import { useNewLoan } from '@/features/loans/NewLoanProvider';
 import { usePaymentSheet } from '@/features/loans/RegisterPaymentProvider';
 import { LoanWithPaid, PaymentRow } from '@/features/loans/types';
@@ -52,6 +53,10 @@ export default function PersonDetailScreen() {
   const setAvatar = useSetPersonAvatar();
   const [pickerOpen, setPickerOpen] = useState(false);
 
+  const { show } = useSnackbar();
+  const restoreLoan = useRestoreLoan();
+  const restorePayment = useRestorePayment();
+
 
   const confirmDeleteLoan = (l: LoanWithPaid) => {
     const n = payments.filter((p) => p.loan_id === l.id).length;
@@ -70,9 +75,13 @@ export default function PersonDetailScreen() {
           style: 'destructive',
           onPress: () =>
             deleteLoan.mutate(l.id, {
-              // si era el último, ya no queda nada que mostrar de esta persona
-              onSuccess: () => {
+              onSuccess: (stamp) => {
                 if (loans.length === 1) router.back();
+                show({
+                  message: direction === 'lent' ? 'Préstamo eliminado' : 'Deuda eliminada',
+                  actionLabel: 'Deshacer',
+                  onAction: () => restoreLoan.mutate({ loanId: l.id, stamp }),
+                });
               },
             }),
         },
@@ -90,7 +99,17 @@ export default function PersonDetailScreen() {
       `${formatSoles(p.amount_cents)} · ${formatShortDate(p.paid_at)}\n\nVolverá a quedar pendiente por ${pending}.${card}`,
       [
         { text: 'Cancelar', style: 'cancel' },
-        { text: 'Anular', style: 'destructive', onPress: () => deletePayment.mutate(p.id) },
+        {
+          text: 'Anular', style: 'destructive', onPress: () =>
+            deletePayment.mutate(p.id, {
+              onSuccess: (stamp) =>
+                show({
+                  message: 'Pago anulado',
+                  actionLabel: 'Deshacer',
+                  onAction: () => restorePayment.mutate({ paymentId: p.id, stamp }),
+                }),
+            }),
+        },
       ]
     );
   };
@@ -306,15 +325,15 @@ const styles = StyleSheet.create({
   pillDone: { backgroundColor: 'rgba(149,255,119,0.15)' },
   pillText: { color: colors.textPrimary, fontSize: fontSize.sm, fontWeight: '600' },
   editBadge: {
-  position: 'absolute',
-  right: -2,
-  bottom: -2,
-  width: 16,
-  height: 16,
-  borderRadius: 8,
-  backgroundColor: colors.primary,
-  alignItems: 'center',
-  justifyContent: 'center',
-},
-pickerRow: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pickerRow: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
 });

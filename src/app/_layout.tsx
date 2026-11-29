@@ -1,3 +1,4 @@
+import { SnackbarProvider } from '@/core/components/SnackbarProvider';
 import { migrateDb } from '@/core/db/migrations';
 import { AuthGate } from '@/core/security/AuthGate';
 import { requestSync } from '@/core/sync';
@@ -24,6 +25,7 @@ export default function RootLayout() {
           <AuthGate>
             <QueryClientProvider client={queryClient}>
               <SyncRunner />
+              <SnackbarProvider>
               <AddCardProvider>
                 <NewTransactionProvider>
                   <NewLoanProvider>
@@ -38,6 +40,7 @@ export default function RootLayout() {
                   </NewLoanProvider>
                 </NewTransactionProvider>
               </AddCardProvider>
+              </SnackbarProvider>
             </QueryClientProvider>
           </AuthGate>
         </LoginGate>
