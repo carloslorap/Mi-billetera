@@ -140,8 +140,8 @@ export async function getPersonDetail(
   personId: string,
   direction: LoanDirection
 ): Promise<PersonDetail | null> {
-  const person = await db.getFirstAsync<{ id: string; name: string }>(
-    'SELECT id, name FROM people WHERE id = ? AND deleted_at IS NULL',
+  const person = await db.getFirstAsync<{ id: string; name: string; avatar: string | null }>(
+    'SELECT id, name, avatar FROM people WHERE id = ? AND deleted_at IS NULL',
     [personId]
   );
   if (!person) return null;

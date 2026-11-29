@@ -9,6 +9,7 @@ import {
   getPersonDebts,
   getPersonDetail,
   registerPayment,
+  setPersonAvatar,
 } from './repository';
 import type { NewLoan, NewPayment } from './types';
 
@@ -85,6 +86,17 @@ export function useDeleteLoan() {
   const invalidate = useInvalidateMoney();
   return useMutation({
     mutationFn: (loanId: string) => deleteLoan(db, loanId),
+    onSuccess: invalidate,
+  });
+}
+
+
+export function useSetPersonAvatar() {
+  const db = useSQLiteContext();
+  const invalidate = useInvalidateMoney();
+  return useMutation({
+    mutationFn: (v: { personId: string; avatar: string | null }) =>
+      setPersonAvatar(db, v.personId, v.avatar),
     onSuccess: invalidate,
   });
 }

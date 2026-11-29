@@ -42,7 +42,7 @@ export type PaymentRow = {
 };
 
 export type PersonDetail = {
-  person: { id: string; name: string };
+  person: { id: string; name: string; avatar: string | null };
   loans: LoanWithPaid[]; // del más antiguo al más reciente: el orden en que se aplican los pagos
   payments: PaymentRow[]; // del más reciente al más antiguo
 };

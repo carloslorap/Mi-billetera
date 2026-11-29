@@ -1,3 +1,5 @@
+import { Avatar } from '@/core/components/Avatar';
+import { AvatarPicker } from '@/core/components/AvatarPicker';
 import { Button } from '@/core/components/Button';
 import { colors } from '@/core/theme/colors';
 import { fontSize, radius, spacing } from '@/core/theme/layout';
@@ -5,18 +7,17 @@ import { formatShortDate } from '@/core/utils/dates';
 import { formatSoles } from '@/core/utils/money';
 import { DIRECTION, type LoanDirection } from '@/features/loans/direction';
 import { dueInfo, type DueTone } from '@/features/loans/dueInfo';
-import { useDeleteLoan, useDeletePayment, usePersonDetail } from '@/features/loans/hooks';
+import { useDeleteLoan, useDeletePayment, usePersonDetail, useSetPersonAvatar } from '@/features/loans/hooks';
 import { useNewLoan } from '@/features/loans/NewLoanProvider';
 import { usePaymentSheet } from '@/features/loans/RegisterPaymentProvider';
 import { LoanWithPaid, PaymentRow } from '@/features/loans/types';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-
 const ARROW_SIZE = 70;
-
 const TONE_COLOR: Record<DueTone, string> = {
   neutral: colors.textSecondary,
   warning: colors.warning,
@@ -47,6 +48,9 @@ export default function PersonDetailScreen() {
 
   const deleteLoan = useDeleteLoan();
   const deletePayment = useDeletePayment();
+
+  const setAvatar = useSetPersonAvatar();
+  const [pickerOpen, setPickerOpen] = useState(false);
 
 
   const confirmDeleteLoan = (l: LoanWithPaid) => {
@@ -97,10 +101,38 @@ export default function PersonDetailScreen() {
         <Pressable onPress={() => router.back()} hitSlop={12} accessibilityLabel="Volver">
           <Ionicons name="chevron-back" size={26} color={colors.textSecondary} />
         </Pressable>
+
+        {detail ? (
+          <Pressable
+            onPress={() => setPickerOpen((o) => !o)}
+            hitSlop={8}
+            accessibilityLabel="Cambiar avatar"
+          >
+            <Avatar name={detail.person.name} avatar={detail.person.avatar} size={40} />
+            <View style={styles.editBadge}>
+              <Ionicons name="pencil" size={10} color={colors.background} />
+            </View>
+          </Pressable>
+        ) : null}
+
         <Text style={styles.title} numberOfLines={1}>
           {detail?.person.name ?? ''}
         </Text>
       </View>
+
+      {pickerOpen && detail ? (
+        <View style={styles.pickerRow}>
+          <AvatarPicker
+            value={detail.person.avatar}
+            bleed={spacing.lg}
+            onChange={(key) => {
+              if (!key) return; // tocar el mismo avatar no lo quita
+              setAvatar.mutate({ personId: detail.person.id, avatar: key });
+              setPickerOpen(false);
+            }}
+          />
+        </View>
+      ) : null}
 
       {!isLoading && !detail ? (
         <Text style={styles.empty}>Esta persona ya no existe.</Text>
@@ -273,4 +305,16 @@ const styles = StyleSheet.create({
   },
   pillDone: { backgroundColor: 'rgba(149,255,119,0.15)' },
   pillText: { color: colors.textPrimary, fontSize: fontSize.sm, fontWeight: '600' },
+  editBadge: {
+  position: 'absolute',
+  right: -2,
+  bottom: -2,
+  width: 16,
+  height: 16,
+  borderRadius: 8,
+  backgroundColor: colors.primary,
+  alignItems: 'center',
+  justifyContent: 'center',
+},
+pickerRow: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
 });
