@@ -18,7 +18,7 @@ export function AddActionButton({ open, onPress, bottom }: Props) {
     }).start();
   }, [open, progress]);
 
-  const rotate = progress.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '45deg'] });
+  const rotate = progress.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '135deg'] });
 
   return (
     <View style={[styles.wrapper, { bottom }]} pointerEvents="box-none">
