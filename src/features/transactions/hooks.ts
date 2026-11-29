@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSQLiteContext } from 'expo-sqlite';
-import { createTransaction, deleteTransaction, getCardTransactions, getRecentTransactions } from './repository';
+import { createTransaction, deleteTransaction, getCardTransactions, getRecentTransactions, restoreTransaction } from './repository';
 import type { NewTransaction } from './types';
 
 export function useRecentTransactions(limit = 20) {
@@ -38,6 +38,17 @@ export function useDeleteTransaction() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => deleteTransaction(db, id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['cards'] });
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+    },
+  });
+}
+export function useRestoreTransaction() {
+  const db = useSQLiteContext();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; stamp: string }) => restoreTransaction(db, v.id, v.stamp),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['cards'] });
       queryClient.invalidateQueries({ queryKey: ['transactions'] });

@@ -1,10 +1,13 @@
+import { useSnackbar } from '@/core/components/SnackbarProvider';
 import { formatSoles } from '@/core/utils/money';
 import { Alert } from 'react-native';
-import { useDeleteTransaction } from './hooks';
+import { useDeleteTransaction, useRestoreTransaction } from './hooks';
 import type { Transaction } from './types';
 
 export function useConfirmDeleteTransaction() {
   const remove = useDeleteTransaction();
+  const restore = useRestoreTransaction();
+  const { show } = useSnackbar();
 
   return (item: Transaction) => {
     if (item.kind !== 'expense' && item.kind !== 'income') {
@@ -21,7 +24,21 @@ export function useConfirmDeleteTransaction() {
       `${title} · ${formatSoles(item.amount_cents)}\n\nEl saldo de ${item.card_name} se recalcula.`,
       [
         { text: 'Cancelar', style: 'cancel' },
-        { text: 'Eliminar', style: 'destructive', onPress: () => remove.mutate(item.id) },
+        {
+          text: 'Eliminar',
+          style: 'destructive',
+          onPress: () =>
+            remove.mutate(item.id, {
+              onSuccess: (stamp) => {
+                if (!stamp) return;
+                show({
+                  message: 'Movimiento eliminado',
+                  actionLabel: 'Deshacer',
+                  onAction: () => restore.mutate({ id: item.id, stamp }),
+                });
+              },
+            }),
+        },
       ]
     );
   };

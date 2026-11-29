@@ -50,6 +50,7 @@ export function getCardTransactions(db: SQLiteDatabase, cardId: string, limit = 
 
 
 // Solo gastos e ingresos sueltos; los de préstamos se eliminan desde la persona.
+// Devuelve la marca de borrado (para deshacer) o null si no borró nada.
 export async function deleteTransaction(db: SQLiteDatabase, id: string) {
   const now = new Date().toISOString();
   const r = await db.runAsync(
@@ -57,5 +58,15 @@ export async function deleteTransaction(db: SQLiteDatabase, id: string) {
      WHERE id = ? AND deleted_at IS NULL AND kind IN ('expense', 'income')`,
     [now, now, id]
   );
-  return r.changes > 0;
+  return r.changes > 0 ? now : null;
+}
+
+
+export async function restoreTransaction(db: SQLiteDatabase, id: string, stamp: string) {
+  const now = new Date().toISOString();
+  await db.runAsync(
+    `UPDATE transactions SET deleted_at = NULL, updated_at = ?
+     WHERE id = ? AND deleted_at = ? AND kind IN ('expense', 'income')`,
+    [now, id, stamp]
+  );
 }
