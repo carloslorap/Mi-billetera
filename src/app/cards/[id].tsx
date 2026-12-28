@@ -10,13 +10,13 @@ import { useCards } from '@/features/cards/hooks';
 import { TransactionItem } from '@/features/transactions/components/TransactionItem';
 import { useCardTransactions } from '@/features/transactions/hooks';
 import { useConfirmDeleteTransaction } from '@/features/transactions/useConfirmDelete';
+import { useEditTransaction } from '@/features/transactions/useEditTransaction';
 import { Ionicons } from '@expo/vector-icons';
 import { endOfMonth, isWithinInterval, startOfMonth, subMonths } from 'date-fns';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-
 type Period = 'month' | 'prev' | 'all';
 
 const PERIODS: { key: Period; label: string }[] = [
@@ -29,6 +29,7 @@ export default function CardDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { openEdit } = useAddCard();
   const [period, setPeriod] = useState<Period>('month');
+  const editTransaction = useEditTransaction();
 
   const { data: cards } = useCards();
   const { data: all = [] } = useCardTransactions(id);
@@ -127,7 +128,11 @@ export default function CardDetailScreen() {
         ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
         renderItem={({ item, index }) => (
           <StaggerItem index={index}>
-            <TransactionItem item={item} onLongPress={() => confirmDelete(item)} />
+            <TransactionItem
+  item={item}
+  onPress={() => editTransaction(item)}
+  onLongPress={() => confirmDelete(item)}
+/>
           </StaggerItem>
         )}
         ListEmptyComponent={

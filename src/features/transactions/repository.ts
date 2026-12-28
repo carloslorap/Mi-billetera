@@ -70,3 +70,22 @@ export async function restoreTransaction(db: SQLiteDatabase, id: string, stamp: 
     [now, id, stamp]
   );
 }
+
+
+// Edita un gasto o ingreso suelto. Los de préstamos se corrigen desde la persona.
+export async function updateTransaction(db: SQLiteDatabase, id: string, input: NewTransaction) {
+  const r = await db.runAsync(
+    `UPDATE transactions
+     SET card_id = ?, kind = ?, amount_cents = ?, description = ?, category = ?
+     WHERE id = ? AND deleted_at IS NULL AND kind IN ('expense', 'income')`,
+    [
+      input.cardId,
+      input.kind,
+      input.amountCents,
+      input.description?.trim() || null,
+      input.category ?? null,
+      id,
+    ]
+  );
+  return r.changes > 0;
+}

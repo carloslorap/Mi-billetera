@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSQLiteContext } from 'expo-sqlite';
-import { createTransaction, deleteTransaction, getCardTransactions, getRecentTransactions, restoreTransaction } from './repository';
+import { createTransaction, deleteTransaction, getCardTransactions, getRecentTransactions, restoreTransaction, updateTransaction } from './repository';
 import type { NewTransaction } from './types';
 
 export function useRecentTransactions(limit = 20) {
@@ -50,6 +50,20 @@ export function useRestoreTransaction() {
   return useMutation({
     mutationFn: (v: { id: string; stamp: string }) => restoreTransaction(db, v.id, v.stamp),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['cards'] });
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+    },
+  });
+}
+
+export function useUpdateTransaction() {
+  const db = useSQLiteContext();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; input: NewTransaction }) =>
+      updateTransaction(db, v.id, v.input),
+    onSuccess: () => {
+      // el saldo de las tarjetas (la vieja y la nueva, si cambió) se recalcula
       queryClient.invalidateQueries({ queryKey: ['cards'] });
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
     },

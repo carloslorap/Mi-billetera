@@ -23,7 +23,7 @@ const TONES = {
 
 const ARROW_SIZE = 65;
 
-export function TransactionItem({ item,onLongPress  }: { item: Transaction ;onLongPress?: () => void }) {
+export function TransactionItem({ item,onPress,onLongPress  }: { item: Transaction;  onPress?: () => void; onLongPress?: () => void }) {
     const tone = TONES[item.kind];
     const title = item.description || item.category || tone.fallback;
     const date = new Date(item.occurred_at).toLocaleDateString('es-PE', {
@@ -32,7 +32,7 @@ export function TransactionItem({ item,onLongPress  }: { item: Transaction ;onLo
     });
 
     return (
-        <Pressable onLongPress={onLongPress} delayLongPress={350} style={styles.wrap}>
+        <Pressable onPress={onPress} onLongPress={onLongPress} delayLongPress={350} style={styles.wrap}>
             <LinearGradient
                 colors={[colors.surface, tone.tint]}
                 start={{ x: 0.3, y: 0.5 }}

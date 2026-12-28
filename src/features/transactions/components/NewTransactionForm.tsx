@@ -1,4 +1,3 @@
-// import { BottomSheet } from '@/core/components/BottomSheet';
 import { Button } from '@/core/components/Button';
 import { Chip } from '@/core/components/Chip';
 import { ChipRow } from '@/core/components/ChipRow';
@@ -11,8 +10,8 @@ import { useAddCard } from '@/features/cards/AddCardProvider';
 import { useCards } from '@/features/cards/hooks';
 import { nextAmount } from '@/features/transactions/amountInput';
 import { EXPENSE_CATEGORIES } from '@/features/transactions/categories';
-import { useCreateTransaction } from '@/features/transactions/hooks';
-import type { TransactionType } from '@/features/transactions/types';
+import { useCreateTransaction, useUpdateTransaction } from '@/features/transactions/hooks';
+import type { Transaction, TransactionType } from '@/features/transactions/types';
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -22,42 +21,53 @@ const AMOUNT_GLOW = [
   { offsetX: 0, offsetY: 0, blurRadius: 14, spreadDistance: 0, color: 'rgba(149,255,119,0.22)' },
 ];
 
-// export default function NewTransactionScreen() {
-//   return (
-//     <BottomSheet onClose={() => router.back()}>
-//       {(close) => <NewTransactionForm close={close} />}
-//     </BottomSheet>
-//   );
-// }
+// 150 -> "150", 75.5 -> "75.5", 33.33 -> "33.33"
+function amountToText(cents: number) {
+  return (cents / 100).toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1');
+}
 
-export function NewTransactionForm({ close }: { close: (after?: () => void) => void }) {
+type Props = {
+  close: (after?: () => void) => void;
+  transaction?: Transaction; // si viene, el formulario edita; si no, crea
+};
+
+export function NewTransactionForm({ close, transaction }: Props) {
   const { data: cards = [] } = useCards();
   const createTransaction = useCreateTransaction();
+  const updateTransaction = useUpdateTransaction();
+  const editing = !!transaction;
 
   const [step, setStep] = useState<1 | 2>(1);
-  const [type, setType] = useState<TransactionType>('expense');
-  const [amount, setAmount] = useState('');
-  const [category, setCategory] = useState<string | null>(null);
-  const [description, setDescription] = useState('');
-  const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
+  const [type, setType] = useState<TransactionType>(
+    transaction?.kind === 'income' ? 'income' : 'expense'
+  );
+  const [amount, setAmount] = useState(transaction ? amountToText(transaction.amount_cents) : '');
+  const [category, setCategory] = useState<string | null>(transaction?.category ?? null);
+  const [description, setDescription] = useState(transaction?.description ?? '');
+  const [selectedCardId, setSelectedCardId] = useState<string | null>(
+    transaction?.card_id ?? null
+  );
 
   const isExpense = type === 'expense';
   const value = amount === '' ? 0 : parseFloat(amount);
   const cardId = selectedCardId ?? cards[0]?.id ?? null;
   const { open: openAddCard } = useAddCard();
+  const pending = createTransaction.isPending || updateTransaction.isPending;
 
   const onSave = () => {
     if (!cardId || value <= 0) return;
-    createTransaction.mutate(
-      {
-        cardId,
-        kind: type,
-        amountCents: toCents(value),
-        description,
-        category: isExpense ? category ?? undefined : undefined,
-      },
-      { onSuccess: () => close() }
-    );
+    const input = {
+      cardId,
+      kind: type,
+      amountCents: toCents(value),
+      description,
+      category: isExpense ? category ?? undefined : undefined,
+    };
+    if (transaction) {
+      updateTransaction.mutate({ id: transaction.id, input }, { onSuccess: () => close() });
+    } else {
+      createTransaction.mutate(input, { onSuccess: () => close() });
+    }
   };
 
   const closeButton = (
@@ -76,7 +86,7 @@ export function NewTransactionForm({ close }: { close: (after?: () => void) => v
       {step === 1 ? (
         <>
           <View style={styles.headerRow}>
-            <Text style={styles.title}>Nuevo movimiento</Text>
+            <Text style={styles.title}>{editing ? 'Editar movimiento' : 'Nuevo movimiento'}</Text>
             {closeButton}
           </View>
 
@@ -161,7 +171,7 @@ export function NewTransactionForm({ close }: { close: (after?: () => void) => v
           {isExpense ? (
             <>
               <Text style={styles.label}>Categoría</Text>
-             <ChipRow bleed={spacing.lg}>
+              <ChipRow bleed={spacing.lg}>
                 {EXPENSE_CATEGORIES.map((cat) => (
                   <Chip
                     key={cat}
@@ -191,10 +201,10 @@ export function NewTransactionForm({ close }: { close: (after?: () => void) => v
               style={{ flex: 1 }}
             />
             <Button
-              title="Guardar"
+              title={editing ? 'Guardar cambios' : 'Guardar'}
               iconLeft="checkmark"
               onPress={onSave}
-              loading={createTransaction.isPending}
+              loading={pending}
               disabled={!cardId}
               style={{ flex: 2 }}
             />
@@ -211,7 +221,6 @@ const styles = StyleSheet.create({
   backRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   title: { color: colors.textPrimary, fontSize: fontSize.xl, fontWeight: '700' },
   row: { flexDirection: 'row', gap: spacing.sm },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   label: { color: colors.textSecondary, fontSize: fontSize.md },
   amountBox: {
     backgroundColor: colors.background,
