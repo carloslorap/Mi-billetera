@@ -12,7 +12,6 @@ import { nextAmount } from '@/features/transactions/amountInput';
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { allocateOldestFirst } from '../allocate';
 import { DIRECTION, type LoanDirection } from '../direction';
 import { usePersonDetail, useRegisterPayment } from '../hooks';
 import { isPaymentError } from '../repository';
@@ -30,9 +29,10 @@ type Props = {
   close: (after?: () => void) => void;
   personId: string;
   direction: LoanDirection;
+  loanId: string;
 };
 
-export function RegisterPaymentForm({ close, personId, direction }: Props) {
+export function RegisterPaymentForm({ close, personId, direction, loanId }: Props) {
   const cfg = DIRECTION[direction];
   const { data: detail, isLoading } = usePersonDetail(personId, direction);
   const { data: cards = [] } = useCards();
@@ -42,34 +42,18 @@ export function RegisterPaymentForm({ close, personId, direction }: Props) {
   const [cardId, setCardId] = useState<string | null>(null); // null = efectivo
 
   const name = detail?.person.name ?? '';
-  const openLoans = (detail?.loans ?? [])
-    .map((l) => ({
-      id: l.id,
-      created_at: l.created_at,
-      remaining_cents: l.amount_cents - l.paid_cents,
-    }))
-    .filter((l) => l.remaining_cents > 0);
-  const remaining = openLoans.reduce((sum, l) => sum + l.remaining_cents, 0);
+  const loan = detail?.loans.find((l) => l.id === loanId);
+  const remaining = loan ? loan.amount_cents - loan.paid_cents : 0;
 
   const value = amount === '' ? 0 : parseFloat(amount);
   const cents = toCents(value);
   const exceeds = cents > remaining;
   const canConfirm = cents > 0 && !exceeds;
 
-  // Vista previa con la misma regla que usa el guardado real
-  const { allocations } = allocateOldestFirst(openLoans, canConfirm ? cents : 0);
-  const firstLoan = openLoans.find((l) => l.id === allocations[0]?.loanId);
-  const applyText =
-    allocations.length === 1 && firstLoan
-      ? cfg.applyOne(formatShortDate(firstLoan.created_at))
-      : allocations.length > 1
-        ? cfg.applyMany(allocations.length)
-        : null;
-
   const onConfirm = () => {
     if (!canConfirm) return;
     registerPayment.mutate(
-      { direction, personId, amountCents: cents, cardId },
+      { direction, loanId, amountCents: cents, cardId },
       {
         onSuccess: () => close(),
         onError: (e) => console.error('[registerPayment] falló:', e),
@@ -91,14 +75,16 @@ export function RegisterPaymentForm({ close, personId, direction }: Props) {
     );
   }
 
-  if (remaining <= 0) {
+  if (!loan || remaining <= 0) {
     return (
       <View style={styles.body}>
         <View style={styles.headerRow}>
           <Text style={styles.title}>{name}</Text>
           {closeButton}
         </View>
-        <Text style={styles.hint}>{cfg.noDebt(name)}</Text>
+        <Text style={styles.hint}>
+          {loan ? 'Ya no queda saldo pendiente en este préstamo.' : 'Ese préstamo ya no existe.'}
+        </Text>
         <Button title="Cerrar" variant="secondary" onPress={() => close()} />
       </View>
     );
@@ -114,6 +100,13 @@ export function RegisterPaymentForm({ close, personId, direction }: Props) {
       <View style={styles.headerRow}>
         <Text style={styles.title}>{cfg.payTitle(name)}</Text>
         {closeButton}
+      </View>
+
+      <View style={styles.loanBox}>
+        <Text style={styles.loanTitle}>
+          {formatSoles(loan.amount_cents)} · {formatShortDate(loan.created_at)}
+        </Text>
+        <Text style={styles.loanSub}>Falta {formatSoles(remaining)} de este préstamo</Text>
       </View>
 
       <View style={[styles.amountBox, { boxShadow: AMOUNT_GLOW }]}>
@@ -154,8 +147,6 @@ export function RegisterPaymentForm({ close, personId, direction }: Props) {
           <Text style={[styles.infoHint, { color: colors.danger }]}>
             {cfg.overMsg(name, formatSoles(remaining))}
           </Text>
-        ) : applyText ? (
-          <Text style={styles.infoHint}>{applyText}</Text>
         ) : null}
       </View>
 
@@ -197,10 +188,18 @@ const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   title: { color: colors.textPrimary, fontSize: fontSize.xl, fontWeight: '700', flexShrink: 1 },
   row: { flexDirection: 'row', gap: spacing.sm },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   label: { color: colors.textSecondary, fontSize: fontSize.md },
   hint: { color: colors.textSecondary, fontSize: fontSize.md },
   error: { color: colors.danger, fontSize: fontSize.md },
+  loanBox: {
+    backgroundColor: colors.background,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  loanTitle: { color: colors.textPrimary, fontSize: fontSize.lg, fontWeight: '700' },
+  loanSub: { color: colors.textSecondary, fontSize: fontSize.sm, marginTop: 2 },
   amountBox: {
     backgroundColor: colors.background,
     borderWidth: 1.5,

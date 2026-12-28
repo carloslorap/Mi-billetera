@@ -2,7 +2,6 @@ import { formatSoles } from '@/core/utils/money';
 import { normalizeText } from '@/core/utils/text';
 import * as Crypto from 'expo-crypto';
 import { type SQLiteDatabase } from 'expo-sqlite';
-import { allocateOldestFirst } from './allocate';
 import { DIRECTION, type LoanDirection } from './direction';
 import type {
   LoanWithPaid,
@@ -172,66 +171,56 @@ export async function getPersonDetail(
   return { person, loans, payments };
 }
 
-// Aplica el pago al préstamo (o deuda) más antiguo primero. Todo o nada.
+// Registra un pago sobre un préstamo (o deuda) concreto. Todo o nada.
 export async function registerPayment(db: SQLiteDatabase, input: NewPayment) {
   const cfg = DIRECTION[input.direction];
-  const created: { paymentId: string; loanId: string; amountCents: number }[] = [];
+  const paymentId = Crypto.randomUUID();
 
   await db.withTransactionAsync(async () => {
-    const person = await db.getFirstAsync<{ name: string }>(
-      'SELECT name FROM people WHERE id = ? AND deleted_at IS NULL',
-      [input.personId]
-    );
-    if (!person) throw paymentError('Esa persona ya no existe.');
-
     // Se vuelve a leer lo que falta dentro de la transacción, no se confía en la pantalla
-    const openLoans = await db.getAllAsync<{ id: string; remaining_cents: number }>(
-      `SELECT l.id AS id,
+    const loan = await db.getFirstAsync<{ person_name: string; remaining_cents: number }>(
+      `SELECT pe.name AS person_name,
               l.amount_cents - COALESCE((
                 SELECT SUM(p.amount_cents) FROM loan_payments p
                 WHERE p.loan_id = l.id AND p.deleted_at IS NULL
               ), 0) AS remaining_cents
        FROM loans l
-       WHERE l.person_id = ? AND l.direction = ? AND l.deleted_at IS NULL
-       ORDER BY l.created_at ASC, l.rowid ASC`,
-      [input.personId, input.direction]
+       JOIN people pe ON pe.id = l.person_id
+       WHERE l.id = ? AND l.direction = ?
+         AND l.deleted_at IS NULL AND pe.deleted_at IS NULL`,
+      [input.loanId, input.direction]
     );
+    if (!loan) throw paymentError('Ese préstamo ya no existe.');
 
-    const { allocations, unallocatedCents } = allocateOldestFirst(openLoans, input.amountCents);
-    if (unallocatedCents > 0) {
-      const debt = input.amountCents - unallocatedCents;
-      throw paymentError(cfg.overMsg(person.name, formatSoles(debt)));
+    if (input.amountCents > loan.remaining_cents) {
+      throw paymentError(cfg.overMsg(loan.person_name, formatSoles(loan.remaining_cents)));
     }
 
     const now = new Date().toISOString();
-    for (const a of allocations) {
-      const paymentId = Crypto.randomUUID();
-      await db.runAsync(
-        'INSERT INTO loan_payments (id, loan_id, amount_cents, paid_at) VALUES (?, ?, ?, ?)',
-        [paymentId, a.loanId, a.amountCents, now]
-      );
+    await db.runAsync(
+      'INSERT INTO loan_payments (id, loan_id, amount_cents, paid_at) VALUES (?, ?, ?, ?)',
+      [paymentId, input.loanId, input.amountCents, now]
+    );
 
-      if (input.cardId) {
-        await db.runAsync(
-          `INSERT INTO transactions
-             (id, card_id, kind, amount_cents, description, occurred_at, loan_payment_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
-          [
-            Crypto.randomUUID(),
-            input.cardId,
-            cfg.payKind,
-            a.amountCents,
-            cfg.payDescription(person.name),
-            now,
-            paymentId,
-          ]
-        );
-      }
-      created.push({ paymentId, loanId: a.loanId, amountCents: a.amountCents });
+    if (input.cardId) {
+      await db.runAsync(
+        `INSERT INTO transactions
+           (id, card_id, kind, amount_cents, description, occurred_at, loan_payment_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [
+          Crypto.randomUUID(),
+          input.cardId,
+          cfg.payKind,
+          input.amountCents,
+          cfg.payDescription(loan.person_name),
+          now,
+          paymentId,
+        ]
+      );
     }
   });
 
-  return created;
+  return [{ paymentId, loanId: input.loanId, amountCents: input.amountCents }];
 }
 
 

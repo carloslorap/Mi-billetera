@@ -11,14 +11,19 @@ import { View } from 'react-native';
 import { RegisterPaymentForm } from './components/RegisterPaymentForm';
 import type { LoanDirection } from './direction';
 
-type PaymentSheetContextValue = { open: (personId: string, direction: LoanDirection) => void };
+type PaymentTarget = { personId: string; direction: LoanDirection; loanId: string };
+
+type PaymentSheetContextValue = {
+  open: (personId: string, direction: LoanDirection, loanId: string) => void;
+};
 
 const PaymentSheetContext = createContext<PaymentSheetContextValue | null>(null);
 
 export function RegisterPaymentProvider({ children }: { children: ReactNode }) {
-  const [target, setTarget] = useState<{ personId: string; direction: LoanDirection } | null>(null);
+  const [target, setTarget] = useState<PaymentTarget | null>(null);
   const open = useCallback(
-    (personId: string, direction: LoanDirection) => setTarget({ personId, direction }),
+    (personId: string, direction: LoanDirection, loanId: string) =>
+      setTarget({ personId, direction, loanId }),
     []
   );
   const value = useMemo(() => ({ open }), [open]);
@@ -34,6 +39,7 @@ export function RegisterPaymentProvider({ children }: { children: ReactNode }) {
                 close={close}
                 personId={target.personId}
                 direction={target.direction}
+                loanId={target.loanId}
               />
             )}
           </BottomSheet>

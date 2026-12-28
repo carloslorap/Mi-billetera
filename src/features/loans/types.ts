@@ -49,7 +49,7 @@ export type PersonDetail = {
 
 export type NewPayment = {
   direction: LoanDirection;
-  personId: string;
+  loanId: string;
   amountCents: number;
   cardId: string | null; // null = efectivo
 };

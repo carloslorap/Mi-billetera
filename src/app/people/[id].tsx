@@ -184,13 +184,13 @@ export default function PersonDetailScreen() {
           </LinearGradient>
 
           <View style={styles.actions}>
-            <Button
+            {/* <Button
               title="Registrar pago"
               iconLeft="cash-outline"
               disabled={remaining <= 0}
               onPress={() => personId && openPayment(personId, direction)}
               style={{ flex: 1.4 }}
-            />
+            /> */}
             <Button
               title={cfg.moreButton}
               variant="secondary"
@@ -200,13 +200,22 @@ export default function PersonDetailScreen() {
           </View>
 
           <Text style={styles.section}>{cfg.loansSection}</Text>
+          {!settled ? (
+            <Text style={styles.hint}>Mantén presionado un préstamo para registrar un pago.</Text>
+          ) : null}
           {loans.map((l) => {
             const left = l.amount_cents - l.paid_cents;
             const done = left <= 0;
             const due = dueInfo(l.expected_return_date);
             return (
-              <Pressable key={l.id} style={styles.item} onLongPress={() => confirmDeleteLoan(l)}
-                delayLongPress={350}>
+              <Pressable
+                key={l.id}
+                style={styles.item}
+                onLongPress={() => {
+                  if (!done && personId) openPayment(personId, direction, l.id);
+                }}
+                delayLongPress={350}
+              >
                 <View style={{ flex: 1 }}>
                   <Text style={styles.itemTitle}>{formatSoles(l.amount_cents)}</Text>
                   <Text
@@ -226,6 +235,13 @@ export default function PersonDetailScreen() {
                     {done ? 'Pagado' : `${cfg.pillOwes} ${formatSoles(left)}`}
                   </Text>
                 </View>
+                <Pressable
+                  onPress={() => confirmDeleteLoan(l)}
+                  hitSlop={10}
+                  accessibilityLabel="Eliminar"
+                >
+                  <Ionicons name="trash-outline" size={18} color={colors.textSecondary} />
+                </Pressable>
               </Pressable>
             );
           })}
@@ -336,4 +352,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pickerRow: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
+  hint: { color: colors.textSecondary, fontSize: fontSize.sm },
 });
