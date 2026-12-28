@@ -8,7 +8,7 @@ let onPulled: (() => void) | null = null;
 let running = false;
 let again = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
-let retryDelay = 5000;  
+let retryDelay = 5000;
 
 export function registerSync(d: SQLiteDatabase, cb?: () => void) {
     db = d;
@@ -113,41 +113,44 @@ async function pull(t: SyncTable) {
 }
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
-  return Promise.race([
-    p,
-    new Promise<T>((_, reject) =>
-      setTimeout(() => reject(new Error('timeout')), ms)),
-  ]);
+    return Promise.race([
+        p,
+        new Promise<T>((_, reject) =>
+            setTimeout(() => reject(new Error('timeout')), ms)),
+    ]);
 }
 
 async function doSync() {
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session) throw new Error('sin sesión todavía');
-  await ensureOwner(session.user.id);
-  let up = 0, down = 0;
-  for (const name of ENABLED_TABLES) {
-    const t = ALL_TABLES[name];
-    up += await push(t, session.user.id);
-    down += await pull(t);
-  }
-  console.log(`[sync] subidas ${up}, bajadas ${down}`);
-  if (down > 0) onPulled?.();
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+        console.log('[sync] sin sesión: se sincroniza cuando vuelva');
+        return;
+    }
+    await ensureOwner(session.user.id);
+    let up = 0, down = 0;
+    for (const name of ENABLED_TABLES) {
+        const t = ALL_TABLES[name];
+        up += await push(t, session.user.id);
+        down += await pull(t);
+    }
+    console.log(`[sync] subidas ${up}, bajadas ${down}`);
+    if (down > 0) onPulled?.();
 }
 
 export async function runSync() {
-  if (!db) return;
-  if (running) { again = true; return; }
-  running = true;
-  console.log('[sync] iniciando');
-  try {
-    await withTimeout(doSync(), 20000);
-    retryDelay = 5000;
-  } catch (e) {
-    console.warn('[sync] error', e);
-    requestSync(retryDelay);
-    retryDelay = Math.min(retryDelay * 2, 60000);
-  } finally {
-    running = false;
-    if (again) { again = false; requestSync(500); }
-  }
+    if (!db) return;
+    if (running) { again = true; return; }
+    running = true;
+    console.log('[sync] iniciando');
+    try {
+        await withTimeout(doSync(), 20000);
+        retryDelay = 5000;
+    } catch (e) {
+        console.warn('[sync] error', e);
+        requestSync(retryDelay);
+        retryDelay = Math.min(retryDelay * 2, 60000);
+    } finally {
+        running = false;
+        if (again) { again = false; requestSync(500); }
+    }
 }
