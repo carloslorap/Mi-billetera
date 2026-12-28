@@ -35,3 +35,18 @@ export async function createCard(db: SQLiteDatabase, input: NewCard) {
   );
   return id;
 }
+
+export async function updateCard(db: SQLiteDatabase, id: string, input: NewCard) {
+  await db.runAsync(
+    `UPDATE cards
+     SET name = ?, bank = ?, last4 = ?, initial_balance_cents = ?
+     WHERE id = ? AND deleted_at IS NULL`,
+    [
+      input.name.trim(),
+      input.bank?.trim() || null,
+      input.last4?.trim() || null,
+      input.initialBalanceCents,
+      id,
+    ]
+  );
+}

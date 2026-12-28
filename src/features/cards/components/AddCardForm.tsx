@@ -9,29 +9,56 @@ import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BANKS, OTHER_BANK } from '../banks';
-import { useCreateCard } from '../hooks';
+import { useCreateCard, useUpdateCard } from '../hooks';
+import type { Card } from '../types';
 
+const isKnownBank = (b: string | null | undefined) =>
+  !!b && (BANKS as readonly string[]).includes(b);
 
-export function AddCardForm({ close }: { close: (after?: () => void) => void }) {
+type Props = {
+  close: (after?: () => void) => void;
+  card?: Card; // si viene, el formulario edita; si no, crea
+};
+
+export function AddCardForm({ close, card }: Props) {
   const createCard = useCreateCard();
-  const [bankChoice, setBankChoice] = useState<string | null>(null);
-  const [customBank, setCustomBank] = useState('');
-  const [name, setName] = useState('');
-  const [balance, setBalance] = useState('');
+  const updateCard = useUpdateCard();
+  const editing = !!card;
+
+  const [bankChoice, setBankChoice] = useState<string | null>(
+    card?.bank ? (isKnownBank(card.bank) ? card.bank : OTHER_BANK) : null
+  );
+  const [customBank, setCustomBank] = useState(
+    card?.bank && !isKnownBank(card.bank) ? card.bank : ''
+  );
+  const [name, setName] = useState(card?.name ?? '');
+  const [last4, setLast4] = useState(card?.last4 ?? '');
+  const [balance, setBalance] = useState(
+    card ? (card.initial_balance_cents / 100).toFixed(2) : ''
+  );
 
   const typed = customBank.trim();
   const known = BANKS.find((b) => normalizeText(b) === normalizeText(typed));
   const bank = bankChoice === OTHER_BANK ? known ?? typed : bankChoice ?? '';
   const cardName = name.trim() || bank;
   const amount = balance.trim() === '' ? 0 : parseFloat(balance.replace(',', '.'));
-  const valid = cardName !== '' && !Number.isNaN(amount) && amount >= 0;
+  const last4Ok = last4 === '' || last4.length === 4;
+  const valid = cardName !== '' && !Number.isNaN(amount) && amount >= 0 && last4Ok;
+  const pending = createCard.isPending || updateCard.isPending;
 
   const onSave = () => {
     if (!valid) return;
-    createCard.mutate(
-      { name: cardName, bank: bank || undefined, initialBalanceCents: toCents(amount) },
-      { onSuccess: () => close() }
-    );
+    const input = {
+      name: cardName,
+      bank: bank || undefined,
+      last4: last4 || undefined,
+      initialBalanceCents: toCents(amount),
+    };
+    if (card) {
+      updateCard.mutate({ id: card.id, input }, { onSuccess: () => close() });
+    } else {
+      createCard.mutate(input, { onSuccess: () => close() });
+    }
   };
 
   return (
@@ -42,7 +69,7 @@ export function AddCardForm({ close }: { close: (after?: () => void) => void }) 
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.headerRow}>
-        <Text style={styles.title}>Nueva tarjeta</Text>
+        <Text style={styles.title}>{editing ? 'Editar tarjeta' : 'Nueva tarjeta'}</Text>
         <Pressable onPress={() => close()} hitSlop={12} accessibilityLabel="Cerrar">
           <Ionicons name="close" size={24} color={colors.textSecondary} />
         </Pressable>
@@ -59,7 +86,7 @@ export function AddCardForm({ close }: { close: (after?: () => void) => void }) 
           />
         ))}
       </ChipRow>
-      {bankChoice === 'OTHER_BANK' ? (
+      {bankChoice === OTHER_BANK ? (
         <TextInput
           style={styles.input}
           placeholder="Nombre del banco"
@@ -78,6 +105,17 @@ export function AddCardForm({ close }: { close: (after?: () => void) => void }) 
         onChangeText={setName}
       />
 
+      <Text style={styles.label}>Últimos 4 dígitos (opcional)</Text>
+      <TextInput
+        style={styles.input}
+        placeholder="1234"
+        placeholderTextColor={colors.textSecondary}
+        value={last4}
+        onChangeText={(t) => setLast4(t.replace(/\D/g, '').slice(0, 4))}
+        keyboardType="number-pad"
+        maxLength={4}
+      />
+
       <Text style={styles.label}>Saldo inicial (S/)</Text>
       <TextInput
         style={styles.input}
@@ -87,12 +125,18 @@ export function AddCardForm({ close }: { close: (after?: () => void) => void }) 
         onChangeText={setBalance}
         keyboardType="decimal-pad"
       />
+      {editing ? (
+        <Text style={styles.hint}>
+          Cambiar el saldo inicial cambia el saldo total de la tarjeta, porque el saldo se
+          calcula con los movimientos.
+        </Text>
+      ) : null}
 
       <Button
-        title="Guardar tarjeta"
+        title={editing ? 'Guardar cambios' : 'Guardar tarjeta'}
         iconLeft="checkmark"
         onPress={onSave}
-        loading={createCard.isPending}
+        loading={pending}
         disabled={!valid}
         style={{ marginTop: spacing.sm }}
       />
@@ -105,7 +149,7 @@ const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   title: { color: colors.textPrimary, fontSize: fontSize.xl, fontWeight: '700' },
   label: { color: colors.textSecondary, fontSize: fontSize.md },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  hint: { color: colors.textSecondary, fontSize: fontSize.sm, marginTop: -spacing.sm },
   input: {
     backgroundColor: colors.background,
     color: colors.textPrimary,

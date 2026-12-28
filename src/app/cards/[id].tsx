@@ -5,6 +5,7 @@ import { INFLOW_KINDS } from '@/core/db/kinds';
 import { colors } from '@/core/theme/colors';
 import { fontSize, radius, spacing } from '@/core/theme/layout';
 import { formatSoles } from '@/core/utils/money';
+import { useAddCard } from '@/features/cards/AddCardProvider';
 import { useCards } from '@/features/cards/hooks';
 import { TransactionItem } from '@/features/transactions/components/TransactionItem';
 import { useCardTransactions } from '@/features/transactions/hooks';
@@ -26,6 +27,7 @@ const PERIODS: { key: Period; label: string }[] = [
 
 export default function CardDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { openEdit } = useAddCard();
   const [period, setPeriod] = useState<Period>('month');
 
   const { data: cards } = useCards();
@@ -68,9 +70,19 @@ export default function CardDetailScreen() {
         contentContainerStyle={styles.list}
         ListHeaderComponent={
           <View style={styles.header}>
-            <Pressable style={styles.back} onPress={() => router.back()} hitSlop={10}>
-              <Ionicons name="chevron-back" size={22} color={colors.textPrimary} />
-            </Pressable>
+            <View style={styles.topRow}>
+              <Pressable style={styles.back} onPress={() => router.back()} hitSlop={10}>
+                <Ionicons name="chevron-back" size={22} color={colors.textPrimary} />
+              </Pressable>
+              <Pressable
+                style={styles.editBtn}
+                onPress={() => openEdit(card)}
+                hitSlop={10}
+                accessibilityLabel="Editar tarjeta"
+              >
+                <Ionicons name="create-outline" size={20} color={colors.textPrimary} />
+              </Pressable>
+            </View>
 
             <View style={styles.cardBox}>
               <CardView
@@ -114,7 +126,7 @@ export default function CardDetailScreen() {
         }
         ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
         renderItem={({ item, index }) => (
-           <StaggerItem index={index}>
+          <StaggerItem index={index}>
             <TransactionItem item={item} onLongPress={() => confirmDelete(item)} />
           </StaggerItem>
         )}
@@ -158,4 +170,18 @@ const styles = StyleSheet.create({
     marginTop: spacing.xl,
   },
   flex1: { flex: 1 },
+    topRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginRight: spacing.lg,
+  },
+  editBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+  },
 });
